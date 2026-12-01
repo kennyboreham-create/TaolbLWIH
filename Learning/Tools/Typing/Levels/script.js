@@ -448,7 +448,7 @@ function main1() {
                     timeLeft--;
                 } else {
                   if (points >14){
-                    
+                    if (typeof window.lwlToolComplete === "function") window.lwlToolComplete();
                     nextLevel();
                   }
                     timerElement.innerHTML = `Game Over! ` + `<span style="color: green;"><br><br> Points:` + points + `</span> `;
