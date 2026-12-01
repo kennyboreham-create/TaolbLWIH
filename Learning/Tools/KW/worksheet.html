@@ -161,6 +161,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   (function () {
     var STORAGE_KEY = "lwlExitPopupShown";
     var shownInMemory = false;
+    var engagedSignup = false;
 
     function alreadyShown() {
       if (shownInMemory) return true;
@@ -187,15 +188,36 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       return false;
     }
 
-    function focusInsideSignup() {
-      var active = document.activeElement;
-      if (!active || !active.closest) return false;
-      return !!active.closest("form.lwl-mc-form, #mc_embed_signup_worksheet");
+    function isSignupNode(el) {
+      if (!el || !el.closest) return false;
+      return !!el.closest("form.lwl-mc-form, #mc_embed_signup_worksheet");
     }
+
+    function focusInsideSignup() {
+      return isSignupNode(document.activeElement);
+    }
+
+    function markEngagedSignup() {
+      engagedSignup = true;
+    }
+
+    function shouldSuppressPopup() {
+      return engagedSignup || focusInsideSignup();
+    }
+
+    document.addEventListener("focusin", function (e) {
+      if (isSignupNode(e.target)) markEngagedSignup();
+    }, true);
+    document.addEventListener("input", function (e) {
+      if (isSignupNode(e.target)) markEngagedSignup();
+    }, true);
+    document.addEventListener("submit", function (e) {
+      if (isSignupNode(e.target)) markEngagedSignup();
+    }, true);
 
     document.addEventListener("mouseout", function (e) {
       if (e.clientY >= 10) return;
-      if (alreadyShown() || isCoarseOrTouch() || focusInsideSignup()) return;
+      if (alreadyShown() || isCoarseOrTouch() || shouldSuppressPopup()) return;
       var popup = document.getElementById("exitPopup");
       if (!popup) return;
       popup.style.display = "flex";
