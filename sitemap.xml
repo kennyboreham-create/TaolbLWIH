@@ -224,7 +224,25 @@
   </url>
   <url>
     <loc>https://learningwithlukeybuke.com/Learning/Blog/top3blog.html</loc>
-    <lastmod>2025-11-28</lastmod>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://learningwithlukeybuke.com/Learning/Blog/reading-tips-for-kids.html</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://learningwithlukeybuke.com/Learning/Blog/math-tips-for-kids.html</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://learningwithlukeybuke.com/Learning/Blog/typing-tips-for-kids.html</loc>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.6</priority>
   </url>
