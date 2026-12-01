@@ -216,7 +216,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     }, true);
 
     document.addEventListener("mouseout", function (e) {
-      if (e.clientY >= 10) return;
+      var leavingTo = e.relatedTarget || e.toElement;
+      if (leavingTo || e.clientY >= 10) return;
       if (alreadyShown() || isCoarseOrTouch() || shouldSuppressPopup()) return;
       var popup = document.getElementById("exitPopup");
       if (!popup) return;
