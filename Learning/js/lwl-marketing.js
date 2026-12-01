@@ -483,11 +483,29 @@
     if (!/\/crossword\.html$/i.test(path())) return false;
     var cells = document.querySelectorAll(".cell");
     if (!cells.length) return false;
-    var i;
+    var clues = document.querySelectorAll("#clueList li, #clueList > *");
+    var seenCorrect = 0;
+    var i, cell, row, col, wordLen, val, isEmpty, isPad;
     for (i = 0; i < cells.length; i++) {
-      if (!cells[i].classList.contains("correct")) return false;
+      cell = cells[i];
+      val = String(cell.value || "").trim();
+      isEmpty = !val && !cell.classList.contains("correct");
+      row = parseInt(cell.getAttribute("data-row"), 10);
+      col = parseInt(cell.getAttribute("data-col"), 10);
+      wordLen = -1;
+      if (!isNaN(row) && clues[row]) {
+        wordLen = (clues[row].textContent || "").replace(/\s+/g, "").length;
+      }
+      isPad = wordLen >= 0 && !isNaN(col) && col >= wordLen;
+      if (isPad) continue;
+      if (isEmpty) {
+        if (wordLen < 0) continue;
+        return false;
+      }
+      if (!cell.classList.contains("correct")) return false;
+      seenCorrect++;
     }
-    return true;
+    return seenCorrect > 0;
   }
 
   function visibleCompleteSnippet() {
