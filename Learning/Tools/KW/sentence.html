@@ -124,6 +124,32 @@
       font-size: 20px;
       margin-bottom: 40px;
     }
+
+    /* Mobile only: body is a flex row, so .lwl-mini-follow (width 100%)
+       sits as a third column and overflows. Stack follow/CTA below the
+       game and let the main column shrink. Desktop layout is unchanged. */
+    @media (max-width: 991.98px) {
+      body {
+        flex-wrap: wrap;
+        height: auto;
+        min-height: 100vh;
+        max-width: 100%;
+      }
+      .main {
+        flex: 1 1 auto;
+        min-width: 0;
+        max-width: 100%;
+      }
+      .main input {
+        max-width: 100%;
+      }
+      aside.lwl-cta-bar,
+      nav.lwl-mini-follow {
+        flex: 1 0 100%;
+        width: 100%;
+        max-width: 100%;
+      }
+    }
   </style>
   <!-- Google Tag Manager -->
 <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
