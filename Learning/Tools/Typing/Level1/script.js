@@ -446,6 +446,7 @@ function main1() {
                     timerElement.innerText = ` ${timeLeft} seconds` + `\nPoints: ` + points;
                     timeLeft--;
                 } else {
+                    if (typeof window.lwlToolComplete === "function") window.lwlToolComplete();
                     timerElement.innerHTML = `Game Over! ` + `<span style="color: green;"><br><br>Total Points:` + points + `</span> `;
                     gameON = 2;
                     clearKeyHighlights();

@@ -84,18 +84,22 @@
     if (kind === "captcha") return { result: "error", msg: "Captcha failed. Please confirm your humanity to subscribe." };
     if (kind === "exists") return { result: "error", msg: "test@example.com is already subscribed to the list. <a href=\"https://example.invalid/update\">Click here to update your profile</a>." };
     if (kind === "invalid") return { result: "error", msg: "Please enter a valid email address." };
-    if (kind === "error") return { result: "error", msg: MC_NETWORK_MSG };
-    if (kind === "timeout") return { result: "error", msg: MC_TIMEOUT_MSG, timeout: true };
+    if (kind === "error") return { result: "error", msg: MC_NETWORK_MSG, transport: "network" };
+    if (kind === "timeout") return { result: "error", msg: MC_TIMEOUT_MSG, timeout: true, transport: "timeout" };
     return null;
   }
 
   function classifyMcResponse(data) {
     if (data && data.result === "success") return "success";
+    if (data && (data.timeout || data.transport === "timeout")) return "timeout";
+    if (data && data.transport === "network") return "network";
     var msg = stripMailchimpMsg((data && data.msg) || "");
     var low = msg.toLowerCase();
     if (low.indexOf("captcha") !== -1 || low.indexOf("humanity") !== -1) return "captcha";
     if (low.indexOf("already subscribed") !== -1 || low.indexOf("already a list member") !== -1) return "exists";
     if (low.indexOf("invalid email") !== -1 || low.indexOf("valid email address") !== -1) return "invalid";
+    if (msg === MC_TIMEOUT_MSG) return "timeout";
+    if (msg === MC_NETWORK_MSG) return "network";
     return "error";
   }
 
@@ -161,6 +165,14 @@
       setStatusText(status, plain || MC_NETWORK_MSG);
       return;
     }
+    if (kind === "timeout") {
+      setStatusWithFallback(status, MC_TIMEOUT_MSG, formEmail(form));
+      return;
+    }
+    if (kind === "network") {
+      setStatusWithFallback(status, MC_NETWORK_MSG, formEmail(form));
+      return;
+    }
     setStatusWithFallback(status, MC_CAPTCHA_MSG, formEmail(form));
   }
 
@@ -178,10 +190,10 @@
     window[name] = function (data) { finish(data); };
     script.src = url + (url.indexOf("?") >= 0 ? "&" : "?") + "c=" + name;
     script.onerror = function () {
-      finish({ result: "error", msg: MC_NETWORK_MSG });
+      finish({ result: "error", msg: MC_NETWORK_MSG, transport: "network" });
     };
     setTimeout(function () {
-      finish({ result: "error", msg: MC_TIMEOUT_MSG });
+      finish({ result: "error", msg: MC_TIMEOUT_MSG, timeout: true, transport: "timeout" });
     }, 12000);
     document.body.appendChild(script);
   }
@@ -266,30 +278,7 @@
     } catch (err) {}
   }, true);
 
-  /* ---------- tool_start (first interaction, once per tool path) ---------- */
-  function toolMeta(pathname) {
-    var p = pathname || "";
-    var name = (p.split("/").pop() || "").replace(/\.html$/i, "");
-    if (/\/Tools\/KW\//.test(p)) return { tool_name: name || "reading_tool", tool_section: "reading" };
-    if (/\/Tools\/BW\//.test(p)) return { tool_name: name || "math_tool", tool_section: "math" };
-    if (/\/Tools\/Typing\//.test(p)) return { tool_name: name || "typing", tool_section: "typing" };
-    return null;
-  }
-  function bindToolStart() {
-    var meta = toolMeta(path());
-    if (!meta) return;
-    var key = "lwl-tool-start:" + path();
-    if (sessionStorage.getItem(key)) return;
-    function fire() {
-      if (sessionStorage.getItem(key)) return;
-      sessionStorage.setItem(key, "1");
-      lwlEvent("tool_start", meta);
-      document.removeEventListener("click", fire, true);
-      document.removeEventListener("keydown", fire, true);
-    }
-    document.addEventListener("click", fire, true);
-    document.addEventListener("keydown", fire, true);
-  }
+  /* tool_start is fired by GTM on tool pageviews; site JS does not push it. */
 
   /* ---------- Isolated end-of-game / last-page CTA ---------- */
   function isBookPage() {
@@ -456,14 +445,139 @@
     return !!(t && !/^oops/i.test(t) && !/^thinking/i.test(t) && t.length > 8);
   }
 
+  function isTypingLevelPage() {
+    var p = path();
+    return /\/Tools\/Typing\/Levels?\//i.test(p) || /\/Tools\/Typing\/Level1\//i.test(p);
+  }
+
+  function isToolCompletePage() {
+    var p = path();
+    if (!/\/Tools\//i.test(p)) return false;
+    if (isTypingHub() || isWorksheetLike()) return false;
+    return true;
+  }
+
+  function toolTypeFromPath(p) {
+    p = p || path();
+    if (/\/Tools\/KW\//.test(p)) return "reading";
+    if (/\/Tools\/BW(?:1)?\//.test(p)) return "math";
+    if (/\/Tools\/Typing\//.test(p)) return "typing";
+    if (/\/Tools\/OnlineMaze\//.test(p)) return "maze";
+    return "";
+  }
+
+  function toolNameFromPath(p) {
+    p = p || path();
+    var segs = p.replace(/\/+$/, "").split("/");
+    var last = (segs.pop() || "").replace(/\.html$/i, "");
+    if (!last || last.toLowerCase() === "index") last = segs.pop() || last;
+    return last;
+  }
+
+  function wordSearchAlertVisible() {
+    var el = document.getElementById("customAlert");
+    return !!(el && !nodeIsHidden(el));
+  }
+
+  function crosswordAllCorrect() {
+    if (!/\/crossword\.html$/i.test(path())) return false;
+    var cells = document.querySelectorAll(".cell");
+    if (!cells.length) return false;
+    var clues = document.querySelectorAll("#clueList li, #clueList > *");
+    var seenCorrect = 0;
+    var i, cell, row, col, wordLen, val, isEmpty, isPad;
+    for (i = 0; i < cells.length; i++) {
+      cell = cells[i];
+      val = String(cell.value || "").trim();
+      isEmpty = !val && !cell.classList.contains("correct");
+      row = parseInt(cell.getAttribute("data-row"), 10);
+      col = parseInt(cell.getAttribute("data-col"), 10);
+      wordLen = -1;
+      if (!isNaN(row) && clues[row]) {
+        wordLen = (clues[row].textContent || "").replace(/\s+/g, "").length;
+      }
+      isPad = wordLen >= 0 && !isNaN(col) && col >= wordLen;
+      if (isPad) continue;
+      if (isEmpty) {
+        if (wordLen < 0) continue;
+        return false;
+      }
+      if (!cell.classList.contains("correct")) return false;
+      seenCorrect++;
+    }
+    return seenCorrect > 0;
+  }
+
+  function visibleCompleteSnippet() {
+    var ids = ["output", "roundComplete", "customAlert", "gameBanner", "message", "gameMessage", "result", "timer"];
+    var bits = [];
+    var i, el;
+    for (i = 0; i < ids.length; i++) {
+      el = document.getElementById(ids[i]);
+      if (!el || nodeIsHidden(el)) continue;
+      bits.push((el.textContent || "").replace(/\s+/g, " ").trim());
+    }
+    return bits.join(" ");
+  }
+
+  function toolCompletionKind(text, p) {
+    p = p || path();
+    if (isTypingLevelPage()) return "level";
+    text = text || "";
+    if (/Level \d+ complete/i.test(text) || /You beat level/i.test(text)) return "level";
+    return "game";
+  }
+
+  function toolCompleteIsReady() {
+    if (!isToolCompletePage()) return false;
+    if (isTypingLevelPage()) return false;
+    return !!(sentenceRoundDone() || visibleEndTextPresent() || wordSearchAlertVisible() || crosswordAllCorrect());
+  }
+
+  var toolCompleteSeen = false;
+
+  function pushToolComplete(opts) {
+    var p = path();
+    var payload = {
+      event: "tool_complete",
+      tool_name: toolNameFromPath(p),
+      tool_type: toolTypeFromPath(p),
+      tool_id: p,
+      completion_type: (opts && opts.completion_type) || toolCompletionKind((opts && opts.text) || visibleCompleteSnippet(), p)
+    };
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push(payload);
+  }
+
+  function fireToolComplete(opts) {
+    if (toolCompleteSeen) return;
+    if (!isToolCompletePage()) return;
+    toolCompleteSeen = true;
+    pushToolComplete(opts || {});
+  }
+
+  function maybeFireToolComplete() {
+    if (!isToolCompletePage()) return;
+    if (isTypingLevelPage()) return;
+    if (toolCompleteIsReady()) fireToolComplete({ text: visibleCompleteSnippet() });
+    else toolCompleteSeen = false;
+  }
+
+  /* Typing levels call this at the real end of a timed level (pass on Levels/script.js; timer end on Level1 and level14). */
+  window.lwlToolComplete = function () {
+    if (!isToolCompletePage()) return;
+    fireToolComplete({ completion_type: "level" });
+  };
+
   function syncGameCta() {
     if (sentenceRoundDone() || visibleEndTextPresent()) showEndCta();
     else hideEndCta();
+    maybeFireToolComplete();
   }
 
   function hookGameEnd() {
-    if (!isLiveGame() && !isGameHub()) return;
-    markGamePage();
+    if (!isLiveGame() && !isGameHub() && !isToolCompletePage()) return;
+    if (isLiveGame() || isGameHub()) markGamePage();
 
     if (isGameHub()) {
       showEndCta();
@@ -541,7 +655,6 @@
   onReady(function () {
     decorateForms();
     fireLeadIfThanks();
-    bindToolStart();
     hookGameEnd();
     bindBackToTop();
   });
