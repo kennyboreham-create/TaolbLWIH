@@ -65,7 +65,7 @@ for ( let z = 1; z < 57; z++){
 
 }
 
-alert("Welcome To Acton Word Search \n\n1 - Click on letters of words when you find them \n2 - Click on full word at the left when completed \n3 - Continue until all words are found"  )
+alert("Welcome To Word Search \n\n1 - Click on letters of words when you find them \n2 - Click on full word at the left when completed \n3 - Continue until all words are found"  )
 
 function randommer(){
 
