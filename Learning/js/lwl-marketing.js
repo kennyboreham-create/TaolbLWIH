@@ -9,9 +9,9 @@
   var MC_U = "d8eb38a5761c5c5480c5ed388";
   var MC_ID = "61d46ee02d";
   var THANKS = "/Learning/thanks/free-mazes.html";
-  var GROWNUP_NOTE = "For parents or guardians: please ask a grown-up to sign up.";
-  var CTA_LINE = "Grown-ups: get 25 free printable mazes";
-  var CTA_BTN = "Get the free 25-maze pack";
+  var GROWNUP_NOTE = "For parents or guardians: please ask a grown up to sign up.";
+  var CTA_LINE = "Grown ups: get 25 free printable mazes";
+  var CTA_BTN = "Get the free 25 maze pack";
 
   window.dataLayer = window.dataLayer || [];
 
